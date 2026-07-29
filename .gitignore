@@ -1,0 +1,19 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+generated/
+coverage/
+*.log
+.DS_Store
+.vscode/
+# Meilisearch
+backend/meili_data/
+meili_data/backend/meilisearch
+backend/meilisearch
+meili_data/
+backend/data.ms/
+node_modules/
+dist/
+.env

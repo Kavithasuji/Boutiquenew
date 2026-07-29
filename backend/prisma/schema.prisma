@@ -1,0 +1,281 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String               @id @default(uuid())
+  name                String
+  email               String               @unique
+  password            String?
+  role                Role                 @default(CUSTOMER)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  accountStatus       AccountStatus        @default(PENDING_VERIFICATION)
+  isEmailVerified     Boolean              @default(false)
+  addresses           Address[]
+  cartItems           Cart[]
+  orders              Order[]
+  otpTokens           OtpToken[]
+  passwordResetTokens PasswordResetToken[]
+  paymentSessions     PaymentSession[]
+  refreshTokens       RefreshToken[]
+  searchHistory       SearchHistory[]
+}
+
+model Address {
+  id           String   @id @default(uuid())
+  userId       String
+  fullName     String
+  phone        String
+  addressLine1 String
+  addressLine2 String?
+  city         String
+  state        String
+  country      String
+  postalCode   String
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String
+  slug        String    @unique
+  image       String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  description String?
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@index([name])
+  @@index([isActive])
+}
+
+model Product {
+  id               String                 @id @default(uuid())
+  categoryId       String
+  name             String
+  slug             String                 @unique
+  description      String?
+  price            Decimal                @db.Decimal(10, 2)
+  discountPrice    Decimal?               @db.Decimal(10, 2)
+  brand            String?
+  isFeatured       Boolean                @default(false)
+  isActive         Boolean                @default(true)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  embedding        Json?
+  embedding_vector Unsupported("vector")?
+  category         Category               @relation(fields: [categoryId], references: [id])
+  colors           ProductColor[]
+  variants         ProductVariant[]
+
+  @@index([name])
+  @@index([brand])
+  @@index([isActive])
+}
+
+model ProductColor {
+  id                         String                 @id @default(uuid())
+  productId                  String
+  color                      String
+  imageUrl                   String
+  createdAt                  DateTime               @default(now())
+  updatedAt                  DateTime               @updatedAt
+  embedding                  Json?                  @db.Json
+  embedding_vector           Unsupported("vector")?
+  descriptionEmbedding       Json?
+  descriptionEmbeddingVector Unsupported("vector")?
+  product                    Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variants                   ProductVariant[]
+
+  @@unique([productId, color])
+  @@index([descriptionEmbeddingVector], map: "product_color_description_embedding_hnsw_idx")
+}
+
+model ProductVariant {
+  id         String       @id @default(uuid())
+  productId  String
+  size       String
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  colorId    String
+  cartItems  Cart[]
+  inventory  Inventory?
+  orderItems OrderItem[]
+  color      ProductColor @relation(fields: [colorId], references: [id], onDelete: Cascade)
+  product    Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, colorId, size])
+}
+
+model Inventory {
+  id            String         @id @default(uuid())
+  variantId     String         @unique
+  sku           String         @unique
+  stock         Int
+  lowStockAlert Int            @default(5)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  variant       ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+}
+
+model Cart {
+  id        String         @id @default(uuid())
+  userId    String
+  variantId String
+  quantity  Int            @default(1)
+  createdAt DateTime       @default(now())
+  user      User           @relation(fields: [userId], references: [id])
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, variantId])
+}
+
+model Order {
+  id            String        @id @default(uuid())
+  userId        String
+  totalAmount   Decimal       @db.Decimal(10, 2)
+  orderStatus   OrderStatus   @default(PENDING)
+  paymentStatus PaymentStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  addressLine1  String
+  addressLine2  String?
+  city          String
+  country       String
+  postalCode    String
+  shippingName  String
+  shippingPhone String
+  state         String
+  user          User          @relation(fields: [userId], references: [id])
+  items         OrderItem[]
+  payment       Payment?
+}
+
+model OrderItem {
+  id        String         @id @default(uuid())
+  orderId   String
+  variantId String
+  quantity  Int
+  price     Decimal        @db.Decimal(10, 2)
+  order     Order          @relation(fields: [orderId], references: [id])
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  orderId       String        @unique
+  transactionId String?
+  paymentMethod String?
+  amount        Decimal       @db.Decimal(10, 2)
+  paymentStatus PaymentStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+  order         Order         @relation(fields: [orderId], references: [id])
+}
+
+model OtpToken {
+  id        String   @id @default(uuid())
+  userId    String
+  email     String
+  otp       String
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([email])
+  @@index([otp])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  isRevoked Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+model PaymentSession {
+  id              String               @id @default(cuid())
+  userId          String
+  razorpayOrderId String               @unique
+  amount          Decimal              @db.Decimal(10, 2)
+  status          PaymentSessionStatus @default(CREATED)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  checkoutData    Json
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SearchHistory {
+  id        String   @id @default(uuid())
+  query     String
+  userId    String?
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  user      User?    @relation(fields: [userId], references: [id], onUpdate: NoAction)
+
+  @@index([userId])
+  @@index([query])
+}
+
+enum Role {
+  ADMIN
+  CUSTOMER
+}
+
+enum AccountStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentSessionStatus {
+  CREATED
+  PROCESSED
+  FAILED
+  PROCESSING
+}
