@@ -25,6 +25,14 @@ import { RecommendationModule } from './recommendation/recommendation.module';
 import { QueueModule } from './queue/queue.module';
 import { ProductEmbeddingModule } from './product-embedding/product-embedding.module';
 import { AiAgentModule } from './ai-agent/ai-agent.module';
+import { AutomatiAiModule } from './automati-ai/automati-ai.module';
+import { GraphModule } from './automati-ai/graph/graph.module';
+import { JoinPathModule } from './automati-ai/join-path/join-path.module';
+import { BusinessGlossaryModule } from './automati-ai/business-glossary/business-glossary.module';
+import { VectorSearchModule } from './automati-ai/vector-search/vector-search.module';
+import { EmbeddingGeneratorModule } from './embedding-generator/embedding-generator.module';
+import { ContextBuilderModule } from './automati-ai/context-builder/context-builder.module';
+// import { ContextBuilderModule } from './automati-ai/context-builder/context-builder.module';
 
 @Module({
   imports: [
@@ -56,6 +64,14 @@ import { AiAgentModule } from './ai-agent/ai-agent.module';
     QueueModule,
     ProductEmbeddingModule,
     AiAgentModule,
+    AutomatiAiModule,
+    GraphModule,
+    JoinPathModule,
+    BusinessGlossaryModule,
+    VectorSearchModule,
+    EmbeddingGeneratorModule,
+    // ContextBuilderModule,
+    ContextBuilderModule,
   ],
 
   controllers: [AppController],

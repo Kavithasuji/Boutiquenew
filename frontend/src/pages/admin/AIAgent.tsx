@@ -26,7 +26,7 @@ const AIAgent = () => {
 
     const userMessage: AIMessage = {
       role: 'user',
-      content: input.trim(),
+      content: input.trim(), /// "How many products do we have?"
       timestamp: new Date().toISOString(),
     };
 

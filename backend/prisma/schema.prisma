@@ -42,6 +42,8 @@ model Address {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Category {
@@ -81,6 +83,7 @@ model Product {
   @@index([name])
   @@index([brand])
   @@index([isActive])
+  @@index([categoryId])
 }
 
 model ProductColor {
@@ -99,6 +102,7 @@ model ProductColor {
 
   @@unique([productId, color])
   @@index([descriptionEmbeddingVector], map: "product_color_description_embedding_hnsw_idx")
+  @@index([productId])
 }
 
 model ProductVariant {
@@ -115,6 +119,8 @@ model ProductVariant {
   product    Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([productId, colorId, size])
+  @@index([productId])
+  @@index([colorId])
 }
 
 model Inventory {
@@ -126,6 +132,8 @@ model Inventory {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   variant       ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([variantId])
 }
 
 model Cart {
@@ -138,6 +146,8 @@ model Cart {
   variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
   @@unique([userId, variantId])
+  @@index([userId])
+  @@index([variantId])
 }
 
 model Order {
@@ -159,6 +169,11 @@ model Order {
   user          User          @relation(fields: [userId], references: [id])
   items         OrderItem[]
   payment       Payment?
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([orderStatus])
+  @@index([paymentStatus])
 }
 
 model OrderItem {
@@ -169,6 +184,9 @@ model OrderItem {
   price     Decimal        @db.Decimal(10, 2)
   order     Order          @relation(fields: [orderId], references: [id])
   variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([variantId])
 }
 
 model Payment {
@@ -180,6 +198,8 @@ model Payment {
   paymentStatus PaymentStatus @default(PENDING)
   createdAt     DateTime      @default(now())
   order         Order         @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
 }
 
 model OtpToken {
@@ -233,6 +253,8 @@ model PaymentSession {
   updatedAt       DateTime             @updatedAt
   checkoutData    Json
   user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model SearchHistory {
@@ -244,6 +266,182 @@ model SearchHistory {
 
   @@index([userId])
   @@index([query])
+}
+
+model MetadataTable {
+
+  id String @id @default(uuid())
+
+  databaseName String?
+
+  schemaName String @default("public")
+
+  tableName String
+
+  description String?
+
+  businessDescription String?
+
+  module String?
+
+  rowCount BigInt?
+
+  tableType String?
+
+  isActive Boolean @default(true)
+
+  lastSyncedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  columns MetadataColumn[]
+
+  outgoingRelations MetadataRelationship[] @relation("SourceTable")
+
+  incomingRelations MetadataRelationship[] @relation("TargetTable")
+
+  embeddings MetadataEmbedding[]
+
+  @@unique([databaseName,schemaName,tableName])
+}
+
+model MetadataEmbedding {
+  id String @id @default(uuid())
+
+  metadataTableId String
+
+  embeddingModel String
+
+  embeddingVersion String?
+
+  embedding Unsupported("vector(768)")
+
+  metadataJson Json?
+
+  createdAt DateTime @default(now())
+
+  metadataTable MetadataTable @relation(fields: [metadataTableId], references: [id], onDelete: Cascade)
+
+  @@index([metadataTableId])
+}
+
+model MetadataColumn {
+  id String @id @default(uuid())
+
+  tableId String
+
+  columnName String
+
+  dataType String
+
+  ordinalPosition Int
+
+  isNullable Boolean
+
+  isPrimaryKey Boolean
+
+  isForeignKey Boolean
+
+  isUnique Boolean
+
+  defaultValue String?
+
+  description String?
+
+  businessMeaning String?
+
+  table MetadataTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@unique([tableId, columnName])
+  @@index([tableId])
+  @@index([columnName])
+}
+
+model MetadataRelationship {
+  id String @id @default(uuid())
+
+  sourceTableId String
+
+  sourceColumn String
+
+  targetTableId String
+
+  targetColumn String
+
+  relationType RelationType
+
+  sourceTable MetadataTable @relation("SourceTable", fields: [sourceTableId], references: [id])
+
+  targetTable MetadataTable @relation("TargetTable", fields: [targetTableId], references: [id])
+
+  @@index([sourceTableId])
+  @@index([targetTableId])
+}
+
+model BusinessGlossary {
+  id String @id @default(uuid())
+
+  term String @unique
+
+  description String
+
+  sqlMeaning String
+
+  example String?
+
+  relatedTables Json?
+
+  relatedColumns Json?
+
+  priority Int @default(1)
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+}
+
+model JoinTemplate {
+  id String @id @default(uuid())
+
+  name String
+
+  description String
+
+  entryTable String
+
+  tables Json
+
+  joins Json
+
+  exampleQuestion String?
+
+  businessIntent String?
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+}
+
+
+
+
+
+model AIQueryHistory {
+  id String @id @default(uuid())
+
+  question String
+
+  generatedSql String
+
+  executionTime Int?
+
+  success Boolean
+
+  tables Json?
+
+  createdAt DateTime @default(now())
 }
 
 enum Role {
@@ -278,4 +476,14 @@ enum PaymentSessionStatus {
   PROCESSED
   FAILED
   PROCESSING
+}
+
+enum RelationType {
+  ONE_TO_ONE
+
+  ONE_TO_MANY
+
+  MANY_TO_ONE
+
+  MANY_TO_MANY
 }

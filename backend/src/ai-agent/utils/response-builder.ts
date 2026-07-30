@@ -39,7 +39,6 @@ export class ResponseBuilder {
     if (!data || data.length === 0) {
       return 'No products found.';
     }
-
     const count = data.length;
     const productNames = data
       .slice(0, 5)
