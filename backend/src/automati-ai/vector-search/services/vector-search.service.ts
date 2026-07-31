@@ -11,58 +11,44 @@ export class VectorSearchService {
     private readonly repository: VectorSearchRepository,
     private readonly embeddingService: EmbeddingService,
   ) {}
-async search(
-  options: VectorSearchOptions,
-): Promise<any> {
 
-  console.log('Options:', options);
+  async search(
+    options: VectorSearchOptions,
+  ): Promise<any> {
+    console.log('Options:', options);
 
-  const { query, topK } = options;
+    const { query, topK } = options;
 
-  console.log('Generating embedding...');
+    console.log('Generating embedding...');
 
-  const queryEmbedding =
-    await this.embeddingService.generateEmbedding(query);
+    const queryEmbedding =
+      await this.embeddingService.generateEmbedding(query);
 
-  console.log('Embedding generated:', queryEmbedding);
+    console.log('Embedding generated.');
 
-  console.log('Searching database...');
+    console.log('Searching database...');
 
-  const results =
-    await this.repository.searchSimilar(
-      queryEmbedding,
-      topK,
+    const results =
+      await this.repository.searchSimilar(
+        queryEmbedding,
+        topK,
+      );
+
+    console.log('Raw Search Results:', results);
+
+    // Return only the table names
+    const tableNames = results.map(
+      (result: any) => result.tableName,
     );
 
-  console.log('Search Results:', results);
+    console.log('Relevant Tables:', tableNames);
 
-  return {
-    query,
-    totalResults: results.length,
-    results,
-  };
-}
-  // async search(
-  //   options: VectorSearchOptions,
-  // ): Promise<any> {
-  //   const { query, topK } = options;
-
-  //   // Generate embedding for the user's question
-  //   const queryEmbedding =
-  //     await this.embeddingService.generateEmbedding(query);
-
-  //   // Perform pgvector similarity search
-  //   const results = (await this.repository.searchSimilar(
-  //     queryEmbedding,
-  //     topK,
-  //   )) as any[];
-
-  //   return {
-  //     query,
-  //     totalResults: results.length,
-  //     results,
-  //   };
-  // }
+    return {
+      query,
+      totalResults: tableNames.length,
+      results: tableNames,
+    };
+  }
 
   async health() {
     const totalEmbeddings =

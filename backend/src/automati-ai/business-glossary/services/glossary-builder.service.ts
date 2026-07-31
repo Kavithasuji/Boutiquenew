@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
 
-import { GlossaryTermDto } from '../dto/glossary.dto';
-
 import { GlossarySearchService } from './glossary-search.service';
 
 @Injectable()
@@ -11,37 +9,34 @@ export class GlossaryBuilderService {
   ) {}
 
   /**
-   * Build glossary context from a natural language question.
+   * Build table list from a natural language question.
    */
   async buildContext(
     question: string,
-  ): Promise<GlossaryTermDto[]> {
+  ): Promise<string[]> {
     const result =
       await this.glossarySearch.search(question);
 
-    return result.matches;
+    return result.tables;
   }
 
   /**
-   * Build glossary context from extracted terms.
+   * Build unique table list from extracted terms.
    */
   async buildFromTerms(
     terms: string[],
-  ): Promise<GlossaryTermDto[]> {
-    const glossaryMap = new Map<
-      string,
-      GlossaryTermDto
-    >();
+  ): Promise<string[]> {
+    const tableSet = new Set<string>();
 
     for (const term of terms) {
       const result =
         await this.glossarySearch.search(term);
 
-      for (const match of result.matches) {
-        glossaryMap.set(match.id, match);
-      }
+      result.tables.forEach((table) =>
+        tableSet.add(table),
+      );
     }
 
-    return Array.from(glossaryMap.values());
+    return Array.from(tableSet);
   }
 }

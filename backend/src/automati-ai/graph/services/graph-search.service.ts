@@ -9,7 +9,11 @@ import {
   GraphConnection,
 } from './graph-builder.service';
 
-import { GraphPathDto } from '../dto/graph-path.dto';
+import {
+  GraphPathDto,
+  GraphPathNodeDto,
+  GraphPathEdgeDto,
+} from '../dto/graph-path.dto';
 
 @Injectable()
 export class GraphSearchService {
@@ -46,7 +50,6 @@ export class GraphSearchService {
         distance: 1,
         nodes: [
           {
-            tableId: '',
             tableName: fromTable,
           },
         ],
@@ -66,7 +69,6 @@ export class GraphSearchService {
     goal: string,
   ): GraphPathDto {
     const queue: string[] = [];
-
     const visited = new Set<string>();
 
     const parent = new Map<
@@ -78,7 +80,6 @@ export class GraphSearchService {
     >();
 
     queue.push(start);
-
     visited.add(start);
 
     while (queue.length > 0) {
@@ -115,9 +116,8 @@ export class GraphSearchService {
       };
     }
 
-    const nodes: any[] = [];
-
-    const edges: any[] = [];
+    const nodes: GraphPathNodeDto[] = [];
+    const edges: GraphPathEdgeDto[] = [];
 
     let current = goal;
 
@@ -125,28 +125,20 @@ export class GraphSearchService {
       const info = parent.get(current)!;
 
       nodes.unshift({
-        tableId: '',
         tableName: current,
       });
 
       edges.unshift({
-        sourceTableId: '',
-        sourceTableName: info.previous,
-
-        targetTableId: '',
-        targetTableName: current,
-
+        sourceTable: info.previous,
+        targetTable: current,
         sourceColumn: info.edge.sourceColumn,
         targetColumn: info.edge.targetColumn,
-
-        relationType: info.edge.relationType,
       });
 
       current = info.previous;
     }
 
     nodes.unshift({
-      tableId: '',
       tableName: start,
     });
 

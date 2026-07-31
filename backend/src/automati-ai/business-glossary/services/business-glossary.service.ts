@@ -41,21 +41,20 @@ export class BusinessGlossaryService {
   /**
    * Build glossary context from a user question.
    */
-  async buildContext(
-    question: string,
-  ): Promise<GlossaryTermDto[]> {
-    return this.glossaryBuilder.buildContext(question);
-  }
+async buildContext(
+  question: string,
+): Promise<string[]> {
+  return this.glossaryBuilder.buildContext(question);
+}
 
-  /**
-   * Build glossary context from extracted terms.
-   */
-  async buildFromTerms(
-    terms: string[],
-  ): Promise<GlossaryTermDto[]> {
-    return this.glossaryBuilder.buildFromTerms(terms);
-  }
-
+/**
+ * Build glossary context from extracted terms.
+ */
+async buildFromTerms(
+  terms: string[],
+): Promise<string[]> {
+  return this.glossaryBuilder.buildFromTerms(terms);
+}
   /**
    * Health check.
    */

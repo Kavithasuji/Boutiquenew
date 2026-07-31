@@ -11,9 +11,6 @@ export class GlossarySearchService {
     private readonly repository: BusinessGlossaryRepository,
   ) {}
 
-  /**
-   * Common words that don't add business meaning.
-   */
   private readonly stopWords = new Set([
     'show',
     'list',
@@ -51,56 +48,63 @@ export class GlossarySearchService {
     'at',
   ]);
 
-  /**
-   * Search glossary by natural language.
-   */
   async search(
     query: string,
   ): Promise<GlossarySearchResultDto> {
     const glossary = await this.repository.findAll();
 
+    const normalizedQuery = query.toLowerCase();
     const keywords = this.extractKeywords(query);
 
-    const scored = glossary
-      .map((term) => ({
-        term,
-        score: this.calculateScore(term, keywords),
-      }))
-      .filter((item) => item.score > 0)
-      .sort((a, b) => {
-        if (b.score !== a.score) {
-          return b.score - a.score;
-        }
+  const scored = glossary
+  .map((term) => ({
+    term,
+    score: this.calculateScore(
+      term,
+      normalizedQuery,
+      keywords,
+    ),
+  }))
+  .sort((a, b) => {
+    if (b.score !== a.score) {
+      return b.score - a.score;
+    }
 
-        return b.term.priority - a.term.priority;
-      });
+    return b.term.priority - a.term.priority;
+  });
+
+const highestScore =
+  scored.length > 0 ? scored[0].score : 0;
+
+const relevant = scored.filter(
+  (item) => item.score >= highestScore -20,
+);
+
+  const tables = [
+  ...new Set(
+    relevant.flatMap(
+      (item) => item.term.relatedTables ?? [],
+    ),
+  ),
+];
 
     return {
-      found: scored.length > 0,
+      found: tables.length > 0,
       query,
-      matches: scored.map((item) => item.term),
+      tables,
     };
   }
 
-  /**
-   * Find a glossary term.
-   */
   async findByTerm(
     term: string,
   ): Promise<GlossaryTermDto | null> {
     return this.repository.findByTerm(term);
   }
 
-  /**
-   * Return all glossary terms.
-   */
   async getAll(): Promise<GlossaryTermDto[]> {
     return this.repository.findAll();
   }
 
-  /**
-   * Extract normalized keywords.
-   */
   private extractKeywords(
     text: string,
   ): string[] {
@@ -116,9 +120,6 @@ export class GlossarySearchService {
       );
   }
 
-  /**
-   * Normalize a word.
-   */
   private normalizeWord(
     word: string,
   ): string {
@@ -150,27 +151,57 @@ export class GlossarySearchService {
     return word;
   }
 
-  /**
-   * Score glossary relevance.
-   */
   private calculateScore(
     glossary: GlossaryTermDto,
+    query: string,
     keywords: string[],
   ): number {
     let score = 0;
 
-    const searchable = [
-      glossary.term,
-      glossary.description,
-      glossary.sqlMeaning,
-      ...(glossary.relatedTables ?? []),
-      ...(glossary.relatedColumns ?? []),
-    ]
-      .join(' ')
-      .toLowerCase();
+    const term = glossary.term.toLowerCase();
+
+    if (query.includes(term)) {
+      score += 100;
+    }
+
+    if (
+      glossary.description
+        ?.toLowerCase()
+        .includes(query)
+    ) {
+      score += 40;
+    }
+
+    if (
+      glossary.sqlMeaning
+        ?.toLowerCase()
+        .includes(query)
+    ) {
+      score += 30;
+    }
 
     for (const keyword of keywords) {
-      if (searchable.includes(keyword)) {
+      if (term === keyword) {
+        score += 40;
+      } else if (term.includes(keyword)) {
+        score += 20;
+      }
+
+      if (
+        glossary.relatedTables?.some(
+          (table) =>
+            table.toLowerCase() === keyword,
+        )
+      ) {
+        score += 20;
+      }
+
+      if (
+        glossary.relatedColumns?.some(
+          (column) =>
+            column.toLowerCase() === keyword,
+        )
+      ) {
         score += 10;
       }
     }

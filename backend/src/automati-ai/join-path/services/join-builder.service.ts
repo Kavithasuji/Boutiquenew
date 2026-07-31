@@ -1,8 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { GraphService } from '../../graph/services/graph.service';
 
-import { JoinPlanDto, JoinStepDto } from '../dto/join-plan.dto';
+import {
+  JoinPlanDto,
+  JoinStepDto,
+} from '../dto/join-plan.dto';
 
 @Injectable()
 export class JoinBuilderService {
@@ -38,50 +44,147 @@ export class JoinBuilderService {
       this.createAlias(fromTable),
     );
 
+   for (const edge of path.edges) {
+  if (!aliases.has(edge.targetTable)) {
+    aliases.set(
+      edge.targetTable,
+      this.createAlias(edge.targetTable),
+    );
+  }
+
+  if (!aliases.has(edge.sourceTable)) {
+    aliases.set(
+      edge.sourceTable,
+      this.createAlias(edge.sourceTable),
+    );
+  }
+
+  const sourceAlias = aliases.get(
+    edge.sourceTable,
+  )!;
+
+  const targetAlias = aliases.get(
+    edge.targetTable,
+  )!;
+
+  joins.push({
+    fromTable: edge.sourceTable,
+    toTable: edge.targetTable,
+    fromColumn: edge.sourceColumn,
+    toColumn: edge.targetColumn,
+    alias: targetAlias,
+    sql: `${joinType} JOIN "${edge.targetTable}" ${targetAlias} ON ${sourceAlias}.${edge.sourceColumn} = ${targetAlias}.${edge.targetColumn}`,
+  });
+}
+    const fromAndJoins = [
+      `FROM "${fromTable}" ${aliases.get(fromTable)}`,
+      ...joins.map((j) => j.sql),
+    ].join('\n');
+
+    return {
+      found: true,
+      fromTable,
+      toTable,
+      joinType,
+      totalJoins: joins.length,
+      joins,
+      fromAndJoins,
+    };
+  }
+async buildForTables(
+  tables: string[],
+  joinType: 'INNER' | 'LEFT' = 'INNER',
+): Promise<JoinPlanDto> {
+  if (tables.length === 0) {
+    throw new NotFoundException('No tables provided.');
+  }
+
+  if (tables.length === 1) {
+    const alias = this.createAlias(tables[0]);
+
+    return {
+      found: true,
+      fromTable: tables[0],
+      toTable: tables[0],
+      joinType,
+      totalJoins: 0,
+      joins: [],
+      fromAndJoins: `FROM "${tables[0]}" ${alias}`,
+    };
+  }
+
+  const rootTable = tables[0];
+
+  const aliases = new Map<string, string>();
+  aliases.set(rootTable, this.createAlias(rootTable));
+
+  const joins: JoinStepDto[] = [];
+  const addedJoins = new Set<string>();
+
+  for (let i = 1; i < tables.length; i++) {
+    const targetTable = tables[i];
+
+    const path = await this.graphService.findPath(
+      rootTable,
+      targetTable,
+    );
+
+    if (!path.found) {
+      continue;
+    }
+
     for (const edge of path.edges) {
-      if (!aliases.has(edge.targetTableName)) {
+      const key = `${edge.sourceTable}->${edge.targetTable}`;
+
+      if (addedJoins.has(key)) {
+        continue;
+      }
+
+      addedJoins.add(key);
+
+      if (!aliases.has(edge.sourceTable)) {
         aliases.set(
-          edge.targetTableName,
-          this.createAlias(edge.targetTableName),
+          edge.sourceTable,
+          this.createAlias(edge.sourceTable),
         );
       }
 
-      const sourceAlias = aliases.get(
-        edge.sourceTableName,
-      )!;
+      if (!aliases.has(edge.targetTable)) {
+        aliases.set(
+          edge.targetTable,
+          this.createAlias(edge.targetTable),
+        );
+      }
 
-      const targetAlias = aliases.get(
-        edge.targetTableName,
-      )!;
+      const sourceAlias = aliases.get(edge.sourceTable)!;
+      const targetAlias = aliases.get(edge.targetTable)!;
 
       joins.push({
-        fromTable: edge.sourceTableName,
-        toTable: edge.targetTableName,
+        fromTable: edge.sourceTable,
+        toTable: edge.targetTable,
         fromColumn: edge.sourceColumn,
         toColumn: edge.targetColumn,
-        relationType: edge.relationType,
         alias: targetAlias,
-        sql: `${joinType} JOIN "${edge.targetTableName}" ${targetAlias} ON ${sourceAlias}.${edge.sourceColumn} = ${targetAlias}.${edge.targetColumn}`,
+        sql: `${joinType} JOIN "${edge.targetTable}" ${targetAlias} ON ${sourceAlias}.${edge.sourceColumn} = ${targetAlias}.${edge.targetColumn}`,
       });
     }
-
-    const fromAlias = aliases.get(fromTable)!;
-
-   const fromAndJoins = [
-  `FROM "${fromTable}" ${aliases.get(fromTable)}`,
-  ...joins.map(j => j.sql),
-].join('\n');
-  return {
-  found: true,
-  fromTable,
-  toTable,
-  joinType,
-  totalJoins: joins.length,
-  joins,
-  fromAndJoins,
-};
   }
 
+  const fromAndJoins = [
+    `FROM "${rootTable}" ${aliases.get(rootTable)}`,
+    ...joins.map((j) => j.sql),
+  ].join('\n');
+
+  return {
+    found: true,
+    fromTable: rootTable,
+    toTable: tables[tables.length - 1],
+    joinType,
+    totalJoins: joins.length,
+    joins,
+    fromAndJoins,
+  };
+}
   /**
    * Generate table alias.
    *
@@ -100,7 +203,7 @@ export class JoinBuilderService {
     }
 
     return words
-      .map(word => word.charAt(0).toLowerCase())
+      .map((word) => word.charAt(0).toLowerCase())
       .join('');
   }
 }

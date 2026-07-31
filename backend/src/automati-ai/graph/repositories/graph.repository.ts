@@ -13,46 +13,34 @@ export class GraphRepository implements IGraphRepository {
   /**
    * Load the complete database graph from metadata.
    */
-  async buildGraph(): Promise<DatabaseGraphDto> {
-    const [tables, relationships] = await Promise.all([
-      this.prisma.metadataTable.findMany({
-        where: {
-          isActive: true,
-        },
-        orderBy: {
-          tableName: 'asc',
-        },
-      }),
+async buildGraph(): Promise<DatabaseGraphDto> {
+  const [tables, relationships] = await Promise.all([
+    this.prisma.metadataTable.findMany({
+      where: {
+        isActive: true,
+      },
+      orderBy: {
+        tableName: 'asc',
+      },
+    }),
 
-      this.prisma.metadataRelationship.findMany({
-        include: {
-          sourceTable: true,
-          targetTable: true,
-        },
-      }),
-    ]);
+    this.prisma.metadataRelationship.findMany({
+      include: {
+        sourceTable: true,
+        targetTable: true,
+      },
+    }),
+  ]);
 
-    return {
-      nodes: tables.map((table) => ({
-        tableId: table.id,
-        tableName: table.tableName,
-      })),
-
-      edges: relationships.map((relation) => ({
-        sourceTableId: relation.sourceTableId,
-        sourceTableName: relation.sourceTable.tableName,
-
-        targetTableId: relation.targetTableId,
-        targetTableName: relation.targetTable.tableName,
-
-        sourceColumn: relation.sourceColumn,
-        targetColumn: relation.targetColumn,
-
-        relationType: relation.relationType,
-      })),
-    };
-  }
-
+return {
+  relationships: relationships.map((relation) => ({
+    sourceTable: relation.sourceTable.tableName,
+    targetTable: relation.targetTable.tableName,
+    sourceColumn: relation.sourceColumn,
+    targetColumn: relation.targetColumn,
+  })),
+};
+}
   /**
    * Return all tables directly connected to the given table.
    */

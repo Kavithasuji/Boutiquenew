@@ -24,6 +24,14 @@ export class JoinPathService {
       joinType,
     );
   }
+  async buildJoinPlanForTables(
+    tables: string[],
+): Promise<JoinPlanDto> {
+
+    return this.joinBuilder.buildForTables(
+        tables,
+    );
+}
 
   /**
    * Build an INNER JOIN plan.

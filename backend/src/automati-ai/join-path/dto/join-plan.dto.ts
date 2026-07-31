@@ -7,16 +7,16 @@ export interface JoinStepDto {
 
   toColumn: string;
 
-  relationType: string;
-
   alias: string;
 
   sql: string;
 }
+
 export interface JoinPlanDto {
   found: boolean;
 
   fromTable: string;
+
   toTable: string;
 
   joinType: string;

@@ -202,26 +202,31 @@ export class MetadataRepository implements IMetadataRepository {
   /**
    * Find metadata by table names
    */
-  async findByTableNames(tableNames: string[]) {
-    return this.prisma.metadataTable.findMany({
-      where: {
-        tableName: {
-          in: tableNames,
+/**
+ * Find metadata by table names
+ */
+async findByTableNames(tableNames: string[]) {
+  const tables = await this.prisma.metadataTable.findMany({
+    where: {
+      tableName: {
+        in: tableNames,
+      },
+    },
+    include: {
+      columns: {
+        orderBy: {
+          ordinalPosition: 'asc',
         },
       },
-      include: {
-        columns: true,
-        outgoingRelations: {
-          include: {
-            targetTable: true,
-          },
-        },
-        incomingRelations: {
-          include: {
-            sourceTable: true,
-          },
-        },
-      },
-    });
-  }
+    },
+  });
+
+  return tables.map((table) => ({
+    tableName: table.tableName,
+    description: table.description,
+    columns: table.columns.map(
+      (column) => column.columnName,
+    ),
+  }));
+}
 }

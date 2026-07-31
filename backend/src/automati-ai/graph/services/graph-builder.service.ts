@@ -4,14 +4,13 @@ import { GraphRepository } from '../repositories/graph.repository';
 
 import {
   DatabaseGraphDto,
-  GraphEdgeDto,
+  GraphRelationshipDto,
 } from '../dto/graph.dto';
 
 export interface GraphConnection {
   tableName: string;
   sourceColumn: string;
   targetColumn: string;
-  relationType: string;
 }
 
 export interface AdjacencyGraph {
@@ -34,25 +33,23 @@ export class GraphBuilderService {
   }
 
   /**
-   * Build adjacency list from metadata graph.
+   * Build adjacency list from relationships.
    */
   private createAdjacencyGraph(
     graph: DatabaseGraphDto,
   ): AdjacencyGraph {
     const adjacency: AdjacencyGraph = {};
 
-    /**
-     * Create empty node list
-     */
-    for (const node of graph.nodes) {
-      adjacency[node.tableName] = [];
-    }
+    for (const relation of graph.relationships) {
+      if (!adjacency[relation.sourceTable]) {
+        adjacency[relation.sourceTable] = [];
+      }
 
-    /**
-     * Add relationships
-     */
-    for (const edge of graph.edges) {
-      this.addConnection(adjacency, edge);
+      if (!adjacency[relation.targetTable]) {
+        adjacency[relation.targetTable] = [];
+      }
+
+      this.addConnection(adjacency, relation);
     }
 
     return adjacency;
@@ -60,36 +57,21 @@ export class GraphBuilderService {
 
   /**
    * Add one relationship in both directions.
-   *
-   * Customer <------ Order
-   *
-   * becomes
-   *
-   * Customer -> Order
-   * Order -> Customer
    */
   private addConnection(
     graph: AdjacencyGraph,
-    edge: GraphEdgeDto,
+    relation: GraphRelationshipDto,
   ): void {
-    /**
-     * Source → Target
-     */
-    graph[edge.sourceTableName].push({
-      tableName: edge.targetTableName,
-      sourceColumn: edge.sourceColumn,
-      targetColumn: edge.targetColumn,
-      relationType: edge.relationType,
+    graph[relation.sourceTable].push({
+      tableName: relation.targetTable,
+      sourceColumn: relation.sourceColumn,
+      targetColumn: relation.targetColumn,
     });
 
-    /**
-     * Target → Source
-     */
-    graph[edge.targetTableName].push({
-      tableName: edge.sourceTableName,
-      sourceColumn: edge.targetColumn,
-      targetColumn: edge.sourceColumn,
-      relationType: edge.relationType,
+    graph[relation.targetTable].push({
+      tableName: relation.sourceTable,
+      sourceColumn: relation.targetColumn,
+      targetColumn: relation.sourceColumn,
     });
   }
 

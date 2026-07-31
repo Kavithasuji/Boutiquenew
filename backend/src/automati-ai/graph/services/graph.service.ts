@@ -23,6 +23,27 @@ export class GraphService {
   }
 
   /**
+   * Return only the relationships between the selected tables.
+   */
+  async getRelevantGraph(
+    selectedTables: string[],
+  ): Promise<DatabaseGraphDto> {
+    const graph = await this.repository.buildGraph();
+
+    const selected = new Set(selectedTables);
+
+    const relationships = graph.relationships.filter(
+      (relationship) =>
+        selected.has(relationship.sourceTable) &&
+        selected.has(relationship.targetTable),
+    );
+
+    return {
+      relationships,
+    };
+  }
+
+  /**
    * Build the in-memory adjacency graph.
    */
   async buildGraph() {
@@ -72,8 +93,7 @@ export class GraphService {
     const graph = await this.repository.buildGraph();
 
     return {
-      totalTables: graph.nodes.length,
-      totalRelationships: graph.edges.length,
+      totalRelationships: graph.relationships.length,
     };
   }
 
